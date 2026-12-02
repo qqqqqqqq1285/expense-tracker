@@ -4,83 +4,97 @@
 Можно добавлять расходы по категориям, смотреть список, отчёт за месяц
 с процентами по категориям и следить за месячным бюджетом.
 
-Программа запускается в Docker-контейнере на основе образа `python:3.12-slim`,
-поэтому **Python на компьютере устанавливать не нужно**.
-Данные сохраняются в файл `expenses.json` в папке проекта: она подключается
-в контейнер как том (volume), и расходы не пропадают после удаления контейнера.
+Программа упакована в Docker-образ, поэтому **Python на компьютере устанавливать не нужно**.
+Данные сохраняются в файл `data/expenses.json` на вашем компьютере: папка `data`
+подключается в контейнер как том (volume), и расходы не пропадают после удаления контейнера.
+
+Готовый образ опубликован в Docker Hub: **hugarden777/expense-tracker**.
 
 ## Что нужно
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows / macOS)
-  или Docker Engine (Linux);
-- Git (или скачайте архив кнопкой **Code → Download ZIP**).
+  или Docker Engine (Linux).
 
 Перед запуском откройте Docker Desktop и дождитесь статуса **Engine running**.
 
-## Как развернуть и запустить
+## Способ 1. Готовый образ из Docker Hub (самый быстрый)
 
-1. Скачайте проект:
+Скачивать код не нужно. Создайте любую папку, откройте в ней терминал и выполните:
 
-   ```
-   git clone https://github.com/qqqqqqqq1285/expense-tracker.git
-   cd expense-tracker
-   ```
+**Windows (PowerShell):**
 
-2. Запустите программу в контейнере.
+```powershell
+docker run -it --rm -v "${PWD}/data:/app/data" hugarden777/expense-tracker:1.0
+```
 
-   **Windows (PowerShell):**
+**Windows (командная строка cmd):**
 
-   ```powershell
-   docker run -it --rm -v "${PWD}:/app" -w /app python:3.12-slim python expenses.py
-   ```
+```bat
+docker run -it --rm -v "%cd%/data:/app/data" hugarden777/expense-tracker:1.0
+```
 
-   **Windows (командная строка cmd):**
+**Linux / macOS:**
 
-   ```bat
-   docker run -it --rm -v "%cd%:/app" -w /app python:3.12-slim python expenses.py
-   ```
+```bash
+docker run -it --rm -v "$(pwd)/data:/app/data" hugarden777/expense-tracker:1.0
+```
 
-   **Linux / macOS:**
+Docker сам скачает образ (около 50 МБ) при первом запуске. Рядом появится папка `data`
+с файлом `expenses.json`.
 
-   ```bash
-   docker run -it --rm -v "$(pwd):/app" -w /app python:3.12-slim python expenses.py
-   ```
+## Способ 2. Собрать образ из исходного кода
 
-   При первом запуске Docker скачает образ `python:3.12-slim` (около 50 МБ),
-   следующие запуски будут мгновенными.
+```
+git clone https://github.com/qqqqqqqq1285/expense-tracker.git
+cd expense-tracker
+docker build -t expense-tracker:1.0 .
+docker run -it --rm -v "${PWD}/data:/app/data" expense-tracker:1.0
+```
 
-3. Работайте с меню:
+(в cmd вместо `${PWD}` пишите `%cd%`, в Linux/macOS — `$(pwd)`).
 
-   ```
-   === Учёт расходов ===
-   1) Добавить расход
-   2) Список расходов
-   3) Отчёт за месяц
-   4) Удалить расход
-   5) Бюджет на месяц
-   0) Выход
-   ```
+## Работа с программой
 
-4. Только отчёт за текущий месяц, без меню:
+```
+=== Учёт расходов ===
+1) Добавить расход
+2) Список расходов
+3) Отчёт за месяц
+4) Удалить расход
+5) Бюджет на месяц
+0) Выход
+```
 
-   ```powershell
-   docker run --rm -v "${PWD}:/app" -w /app python:3.12-slim python expenses.py report
-   ```
+Только отчёт за текущий месяц, без меню — допишите в конец команды слово `report`:
 
-## Что означают параметры команды
+```powershell
+docker run --rm -v "${PWD}/data:/app/data" hugarden777/expense-tracker:1.0 report
+```
+
+## Как устроен образ (Dockerfile)
+
+| Инструкция | Зачем |
+|---|---|
+| `FROM python:3.12-slim` | базовый образ: Python 3.12 без лишних пакетов |
+| `WORKDIR /app` и `COPY expenses.py .` | код программы входит в образ |
+| `WORKDIR /app/data` | рабочая папка для `expenses.json`, к ней подключается том |
+| `ENTRYPOINT ["python", "/app/expenses.py"]` | программа запускается всегда, а слова после имени образа (например, `report`) передаются ей как аргументы |
+
+Файл `.dockerignore` не пускает в образ личные данные (`data/`, `expenses.json`),
+папку `.git` и служебные файлы.
+
+## Параметры команды `docker run`
 
 | Параметр | Назначение |
 |---|---|
 | `-it` | интерактивный режим с терминалом: программа читает ввод с клавиатуры |
 | `--rm` | удалить контейнер после выхода из программы |
-| `-v "${PWD}:/app"` | подключить текущую папку внутрь контейнера как `/app` (том) |
-| `-w /app` | сделать `/app` рабочей папкой |
-| `python:3.12-slim` | образ с Python 3.12 |
-| `python expenses.py` | команда, которая выполняется в контейнере |
+| `-v "${PWD}/data:/app/data"` | подключить папку `data` текущей папки внутрь контейнера (том) |
+| `hugarden777/expense-tracker:1.0` | имя образа и тег версии |
 
 ## Где хранятся данные
 
-Файл `expenses.json` появляется в папке проекта после первой записи:
+Файл `data/expenses.json` появляется после первой записи:
 
 ```json
 {
@@ -91,13 +105,13 @@
 }
 ```
 
-Чтобы начать учёт заново, просто удалите этот файл. Он исключён из git
-(`.gitignore`), поэтому личные данные не попадут в репозиторий.
+Чтобы начать учёт заново, удалите этот файл. Папка `data` исключена из git (`.gitignore`)
+и из образа (`.dockerignore`), поэтому личные данные никуда не попадут.
 
 ## Возможные проблемы
 
 - `error during connect ... docker daemon` — не запущен Docker Desktop.
-- `the input device is not a TTY` — уберите `-it` только у команды `report`,
-  а меню запускайте из обычного окна PowerShell или терминала.
-- На Windows папка проекта должна быть на диске, доступном Docker Desktop
-  (по умолчанию доступны все локальные диски).
+- `the input device is not a TTY` — меню запускайте с `-it` из обычного окна PowerShell
+  или терминала; для команды `report` ключ `-it` не нужен.
+- В контейнере время по UTC, поэтому около полуночи «сегодняшняя» дата может отличаться
+  от даты на компьютере.

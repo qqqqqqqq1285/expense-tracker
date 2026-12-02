@@ -1,0 +1,11 @@
+.git/
+.gitignore
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+data/
+expenses.json
+README.md
+Dockerfile
+.dockerignore
